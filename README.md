@@ -49,8 +49,8 @@ The first time it opens, the devices you're using go to the top of their lists, 
 
 Audio Priority has no Dock icon; it lives in your menu bar. Click the item to open the panel, and click it again to close it.
 
-- **The two bars at the top** show the device in use for output and for input. Drag across one to set the volume or the microphone level.
-- **Click a device** to use it. It stays in use until it disconnects or a device ranked above it connects.
+- **The two bars at the top** show the device in use for output and for input. Drag across one to set the volume or microphone level. Each bar shows the percentage, or **Fixed** if macOS has no level control for that device.
+- **Click a device** to use it. A checkmark shows the current choice. It stays in use until it disconnects or a device ranked above it connects.
 - **Drag a device** up or down to change its rank.
 - **Hover a device and click ⋯** (or right-click it) to hide it, move it, connect or disconnect it, or move an output between headphones and speakers.
 - **The hidden link** at the bottom, such as "1 hidden", shows the devices you've hidden so you can bring one back.
@@ -60,7 +60,7 @@ Audio Priority has no Dock icon; it lives in your menu bar. Click the item to op
 
 The item shows <img src="docs/capsule-auto.png" height="20" alt="a soft capsule holding an AirPods symbol and the DJI receiver's symbol"> while Auto Switch is on, and fills in <img src="docs/capsule-manual.png" height="20" alt="a solid capsule with the same two symbols cut out of it"> when it's off.
 
-From the keyboard: Tab moves between devices, Return uses one, and Option-Up and Option-Down change its rank. Esc closes the panel.
+Tab moves between devices, Return uses one, and Option-Up and Option-Down change its rank. With Keyboard navigation on, Tab also reaches the sliders. Use the arrow keys for a normal step or hold Option to adjust by one percent. Esc closes the panel.
 
 ## Questions
 
@@ -116,7 +116,7 @@ Builds are signed ad hoc. **Open at Login** only works for the copy in Applicati
 | Path | What |
 |---|---|
 | `Sources/AudioPriorityCore/` | No CoreAudio here. `SwitchEngine` decides what each role should be on; `PriorityStore` keeps the ranked lists and hidden devices; `DeviceGlyph` maps a device to its symbol; `DJIReceiverFeed` reads the DJI receiver's status |
-| `Sources/AudioPriority/` | The app: `AudioSystem` (CoreAudio), `Bluetooth`, `DJIReceiver` (USB, read-only), `AppModel`, the menu-bar item (`StatusItemController`, `Glyphs`) and the panel (`PanelController`, `PanelView`). `Snapshot`, `SelfTest` and `ReadmePictures` are the developer tools behind `make snapshot`, `make selftest` and `make readme` |
+| `Sources/AudioPriority/` | The app: `AudioSystem` (CoreAudio), `Bluetooth`, `DJIReceiver` (USB, read-only), `AppModel`, the menu-bar item (`StatusItemController`, `Glyphs`) and the panel (`PanelController`, `PanelViewport`, `PanelView` and `PanelStyle`). `Snapshot`, `SelfTest` and `ReadmePictures` are the developer tools behind `make snapshot`, `make selftest` and `make readme` |
 | `Tests/AudioPriorityTests/` | The rules as tests: start here to see what the app promises |
 | `Icon/` | The app icon's drawings and build script |
 | `docs/` | This page's pictures, redrawn by `make readme` |

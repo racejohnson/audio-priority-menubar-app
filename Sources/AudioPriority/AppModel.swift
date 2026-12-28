@@ -444,7 +444,12 @@ final class AppModel {
 
     private func readVolume() {
         for role in Role.allCases {
-            volume[role] = currentDevice(role).flatMap { device in demo.map { $0.volume[role] } ?? audio.volume(device.id) }
+            volume[role] = currentDevice(role).flatMap { device in
+                let value = demo.map { $0.volume[role] } ?? audio.volume(device.id)
+                // A driver can report an invalid scalar as a device disconnects.
+                guard let value, value.isFinite else { return nil }
+                return min(max(value, 0), 1)
+            }
         }
     }
 

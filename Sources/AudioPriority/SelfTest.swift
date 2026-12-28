@@ -36,15 +36,15 @@ enum SelfTest {
             }
             capture(view, to: folder.appendingPathComponent("selftest-1-open.png"))
 
-            // The layout from the top of the panel: 10 pt padding, two 30 pt
-            // sliders 8 pt apart, then each list's heading and 38 pt rows.
-            // The sliders span the panel's 312 pt less that padding.
-            let sliderY: CGFloat = 25, sliderLeft: CGFloat = 10, sliderWidth: CGFloat = 292
+            let sliderLeft = PanelMetrics.inset, sliderWidth = PanelMetrics.width - sliderLeft * 2
+            let sliderY = sliderLeft + PanelMetrics.trackHeight / 2
             let outputs = model.visibleDevices(.headphones) + model.visibleDevices(.speakers)
             let inputs = model.visibleDevices(.microphones)
-            let outputTop: CGFloat = 10 + 30 + 8 + 30 + 6 + 20
-            func rowY(_ index: Int, top: CGFloat) -> CGFloat { top + CGFloat(index) * 39 + 19 }
-            let inputTop = outputTop + CGFloat(outputs.count) * 39 + 13 + 20
+            let step = PanelMetrics.rowHeight + PanelMetrics.rowGap
+            let header = PanelMetrics.headerHeight + PanelMetrics.rowGap
+            let outputTop = sliderLeft + 2 * PanelMetrics.trackHeight + 8 + 6 + header
+            func rowY(_ index: Int, top: CGFloat) -> CGFloat { top + CGFloat(index) * step + PanelMetrics.rowHeight / 2 }
+            let inputTop = outputTop + CGFloat(outputs.count) * step - PanelMetrics.rowGap + 15 + header
 
             // 1. The slider follows the pointer.
             if model.volume[.output] != nil {

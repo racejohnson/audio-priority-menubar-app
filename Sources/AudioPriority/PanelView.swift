@@ -9,8 +9,7 @@ struct PanelView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if !model.auto { Banner(text: "Auto Switch is off. Devices stay put.") }
-            if let note = model.takeoverNote { Banner(text: note) }
+            if let note = model.takeoverNote { PanelNote(text: note).padding(.bottom, 8) }
 
             VStack(spacing: 8) {
                 LevelSlider(model: model, role: .output)
@@ -18,15 +17,15 @@ struct PanelView: View {
             }
             .padding(.bottom, 6)
 
-            DeviceSection(model: model, role: .output, title: "Output", hint: "headphones first")
+            DeviceSection(model: model, role: .output, title: "Output", hint: model.auto ? "Headphones first" : "Manual selection")
             Rule()
-            DeviceSection(model: model, role: .input, title: "Input", hint: "held when AirPods connect")
+            DeviceSection(model: model, role: .input, title: "Input", hint: "Kept when AirPods connect")
             Rule()
 
             VStack(spacing: 8) {
                 SwitchRow(
                     title: "Auto Switch",
-                    hint: model.auto ? "Uses your top-ranked devices" : "The microphone is still held",
+                    hint: model.auto ? "Uses your top-ranked devices" : "Your microphone stays in use",
                     isOn: Binding(get: { model.auto }, set: model.setAuto)
                 )
                 LaunchAtLoginRow(launchAtLogin: model.launchAtLogin)
@@ -37,8 +36,8 @@ struct PanelView: View {
             Rule()
             Footer(model: model)
         }
-        .padding(10)
-        .frame(width: 312)
+        .padding(PanelMetrics.inset)
+        .frame(width: PanelMetrics.width)
         // The panel takes key focus without activating the app; without this its
         // controls would draw in the inactive (grey) style.
         .environment(\.controlActiveState, .key)
@@ -74,83 +73,6 @@ enum Motion {
     }
 }
 
-// MARK: Small pieces
-
-private struct Rule: View {
-    var body: some View {
-        Divider()
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-    }
-}
-
-private struct Banner: View {
-    let text: String
-
-    var body: some View {
-        Text(text)
-            .font(.system(size: 11.5))
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(.primary.opacity(0.075)))
-            .padding(.bottom, 8)
-    }
-}
-
-private struct SwitchRow: View {
-    let title: String
-    var hint: String?
-    @Binding var isOn: Bool
-    @Environment(\.drawsSwitchesForPictures) private var drawsSwitch
-
-    var body: some View {
-        let toggle = Toggle(isOn: $isOn) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(title)
-                if let hint {
-                    Text(hint)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        if drawsSwitch {
-            toggle.toggleStyle(DrawnSwitchStyle())
-        } else {
-            toggle.toggleStyle(.switch).controlSize(.mini)
-        }
-    }
-}
-
-extension EnvironmentValues {
-    /// True in the off-screen pictures (`--snapshot`, `--readme`), where the
-    /// system switch draws grey because its window is not the key window.
-    @Entry var drawsSwitchesForPictures = false
-}
-
-/// A stand-in for the system's mini switch as it looks in the open panel.
-private struct DrawnSwitchStyle: ToggleStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack {
-            configuration.label
-            Capsule()
-                .fill(configuration.isOn ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.primary.opacity(0.16)))
-                .frame(width: 36, height: 17)
-                .overlay(alignment: configuration.isOn ? .trailing : .leading) {
-                    Capsule()
-                        .fill(.white)
-                        .frame(width: 22, height: 13)
-                        .shadow(color: .black.opacity(0.15), radius: 1, y: 0.5)
-                        .padding(2)
-                }
-        }
-    }
-}
-
 private struct LaunchAtLoginRow: View {
     let launchAtLogin: LaunchAtLogin
 
@@ -175,15 +97,13 @@ private struct LaunchAtLoginRow: View {
 
 private struct Footer: View {
     let model: AppModel
-    @State private var isHoveringQuit = false
 
     var body: some View {
         let outputs = model.connectedCount(.output), inputs = model.connectedCount(.input), hidden = model.hiddenCount
-        HStack(spacing: 0) {
+        PanelFooter(appName: "Audio Priority") {
             Text("\(outputs) output\(outputs == 1 ? "" : "s") · \(inputs) input\(inputs == 1 ? "" : "s")")
-                .foregroundStyle(.secondary)
             if hidden > 0 {
-                Text(" · ").foregroundStyle(.secondary)
+                Text(" · ")
                 Button("\(hidden) hidden") {
                     withAnimation(Motion.glide) { model.showsHidden.toggle() }
                 }
@@ -193,17 +113,7 @@ private struct Footer: View {
                 .accessibilityLabel("\(hidden) hidden device\(hidden == 1 ? "" : "s")")
                 .accessibilityValue(model.showsHidden ? "showing" : "not showing")
             }
-            Spacer()
-            Button("Quit") { NSApp.terminate(nil) }
-                .buttonStyle(.plain)
-                .foregroundStyle(isHoveringQuit ? .primary : .secondary)
-                .onHover { isHoveringQuit = $0 }
-                .help("Quit Audio Priority (⌘Q)")
         }
-        .font(.system(size: 11.5))
-        .padding(.horizontal, 10)
-        .padding(.top, 0)
-        .padding(.bottom, 2)
     }
 }
 
@@ -221,11 +131,11 @@ private struct LevelSlider: View {
             let width = geometry.size.width * CGFloat(level ?? 0)
             ZStack(alignment: .leading) {
                 // A device with no level of its own gets a fainter, empty track.
-                Capsule().fill(.primary.opacity(level == nil ? 0.05 : 0.08))
+                Capsule().fill(.primary.opacity(level == nil ? 0.05 : 0.115))
                 // The label is drawn twice, each copy clipped to its own side of
                 // the edge, so the text stays readable across it and neither
                 // copy shows through the other.
-                label(device, hasLevel: level != nil)
+                label(device, level: level)
                     .foregroundStyle(.primary)
                     .mask(alignment: .trailing) { Rectangle().frame(width: max(geometry.size.width - width, 0)) }
                 // White in both appearances, as in Control Center. A plain
@@ -233,18 +143,19 @@ private struct LevelSlider: View {
                 Rectangle()
                     .fill(Color.white.opacity(0.92))
                     .frame(width: width)
-                label(device, hasLevel: level != nil)
+                label(device, level: level)
                     .foregroundStyle(Color.black)
                     .mask(alignment: .leading) { Rectangle().frame(width: width) }
             }
             .clipShape(Capsule())
+            .overlay(Capsule(style: .circular).strokeBorder(.primary.opacity(0.1), lineWidth: 0.5))
             .contentShape(Capsule())
             .gesture(DragGesture(minimumDistance: 0).onChanged { value in
                 guard level != nil, geometry.size.width > 0 else { return }
                 model.setVolume(Float(min(max(value.location.x / geometry.size.width, 0), 1)), role)
             })
         }
-        .frame(height: 30)
+        .frame(height: PanelMetrics.trackHeight)
         // Focus comes from the keyboard only (Tab, with keyboard navigation
         // on), so a click leaves no focus ring behind.
         .focusable(level != nil, interactions: .activate)
@@ -262,31 +173,38 @@ private struct LevelSlider: View {
                 Text(role == .output ? "Output volume, \(device?.name ?? "no output")" : "Input level, \(device?.name ?? "no microphone")")
             }
             .disabled(level == nil)
+            .accessibilityValue(level.map { "\(Int(($0 * 100).rounded())) percent" } ?? "Unavailable")
             .accessibilityHint(level == nil && device != nil ? "\(device?.name ?? "") has no \(role == .output ? "volume" : "input level") control of its own" : "")
         }
         // The name in full, since a long one is cut short in the slider.
         .help(device.map { level == nil ? "\($0.name) has no \(role == .output ? "volume" : "input level") control of its own" : $0.name } ?? "")
     }
 
-    private func label(_ device: AudioDevice?, hasLevel: Bool) -> some View {
+    private func label(_ device: AudioDevice?, level: Float?) -> some View {
         HStack(spacing: 8) {
             GlyphView(
                 key: device.map(model.glyph(for:)) ?? .symbol(role == .output ? "speaker.slash.fill" : "mic.slash.fill"),
                 pointSize: 12, weight: .medium
             )
-            .frame(width: 24)
+            .frame(width: PanelMetrics.badge)
             Text(device?.name ?? (role == .output ? "No output" : "No microphone"))
-                .font(.system(size: 11.5, weight: .medium))
+                .font(.system(size: 12, weight: .medium))
                 .lineLimit(1)
-            Spacer(minLength: 4)
-            if hasLevel {
-                Image(systemName: role == .output ? "speaker.wave.2.fill" : "mic.fill")
-                    .font(.system(size: 10, weight: .semibold))
-                    .opacity(0.6)
+                .truncationMode(.middle)
+            Spacer(minLength: 2)
+            if device != nil {
+                HStack(spacing: 5) {
+                    Image(systemName: role == .output ? "speaker.wave.2.fill" : "mic.fill")
+                        .font(.system(size: 10, weight: .semibold))
+                    Text(level.map { "\(Int(($0 * 100).rounded()))%" } ?? "Fixed")
+                        .font(.system(size: 11.5, weight: .semibold).monospacedDigit())
+                }
+                .fixedSize()
+                .opacity(0.8)
             }
         }
         .padding(.leading, 8)
-        .padding(.trailing, 11)
+        .padding(.trailing, PanelMetrics.inset)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
@@ -300,25 +218,21 @@ private struct DeviceSection: View {
     let hint: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Text(hint)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.tertiary)
-            }
-            .padding(.horizontal, 10)
-            .padding(.top, 2)
-            .padding(.bottom, 3)
+        VStack(alignment: .leading, spacing: PanelMetrics.rowGap) {
+            SectionHeader(title: title, hint: hint)
 
-            let categories = DeviceCategory.categories(for: role)
+            let categories = DeviceCategory.categories(for: role).filter { !model.visibleDevices($0).isEmpty }
             ForEach(Array(categories.enumerated()), id: \.element) { index, category in
                 // Ranks run on from Headphones into Speakers.
                 let firstRank = categories.prefix(index).reduce(1) { $0 + model.visibleDevices($1).count }
                 RankedRows(model: model, category: category, firstRank: firstRank)
+            }
+            if categories.isEmpty, !model.showsHidden || model.hiddenDevices(role).isEmpty {
+                Text(model.hiddenDevices(role).isEmpty ? "No devices available" : "All devices hidden")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.primary.opacity(0.7))
+                    .padding(.horizontal, PanelMetrics.inset)
+                    .frame(height: PanelMetrics.rowHeight)
             }
             if model.showsHidden {
                 ForEach(model.hiddenDevices(role)) { device in
@@ -342,28 +256,30 @@ private struct RankedRows: View {
         var offset: CGFloat
     }
 
-    @State private var drag: Drag?
-    private static let step = DeviceRow.height + 1
+    // A cancelled drag (Esc, a disappearing device) must also put the row down.
+    @GestureState private var drag: Drag?
+    private static let step = PanelMetrics.rowHeight + PanelMetrics.rowGap
 
     var body: some View {
         let list = model.visibleDevices(category)
         let target = drag.map { target(of: $0, count: list.count) }
-        VStack(spacing: 1) {
+        VStack(spacing: PanelMetrics.rowGap) {
             ForEach(Array(list.enumerated()), id: \.element.id) { index, device in
                 let isDragged = drag?.id == device.id
                 DeviceRow(model: model, device: device, rank: firstRank + index, isLifted: isDragged)
                     .offset(y: offset(of: index, count: list.count, target: target))
                     .zIndex(isDragged ? 1 : 0)
                     .animation(isDragged ? nil : Motion.glide, value: target)
-                    .gesture(DragGesture(minimumDistance: 6)
-                        .onChanged { value in
-                            drag = Drag(id: device.id, from: drag?.id == device.id ? drag?.from ?? index : index, offset: value.translation.height)
+                    .gesture(DragGesture(minimumDistance: 6, coordinateSpace: .global)
+                        .updating($drag) { value, state, _ in
+                            state = Drag(id: device.id, from: index, offset: value.translation.height)
                         }
-                        .onEnded { _ in
-                            guard let ended = drag else { return }
-                            let destination = self.target(of: ended, count: list.count)
-                            drag = nil
-                            if destination != ended.from {
+                        .onEnded { value in
+                            let current = model.visibleDevices(category)
+                            guard let from = current.firstIndex(where: { $0.id == device.id }) else { return }
+                            let ended = Drag(id: device.id, from: from, offset: value.translation.height)
+                            let destination = self.target(of: ended, count: current.count)
+                            if destination != from {
                                 withAnimation(Motion.glide) { model.move(device, toVisibleIndex: destination) }
                             }
                         })
@@ -390,8 +306,6 @@ private struct RankedRows: View {
 }
 
 private struct DeviceRow: View {
-    static let height: CGFloat = 38
-
     let model: AppModel
     let device: AudioDevice
     /// Nil for a hidden device, which has no rank to show.
@@ -406,66 +320,64 @@ private struct DeviceRow: View {
         let isCurrent = model.isCurrent(device)
         let isHidden = model.isHidden(device)
         let isDimmed = isHidden || !device.isConnected || model.isMicOff(device)
-        // Dimmed less on the filled row, where white at 42% would be hard to read.
-        let dim: Double = isDimmed ? (isCurrent ? 0.7 : 0.42) : 1
+        let tint: Color? = isCurrent ? .role(device.role) : nil
         // ⋯ shows while the pointer is on the row, or the keyboard is on ⋯ itself.
         // Not for a focused row: the first row is focused whenever the panel opens.
         let showsActions = !isHidden && (isHovering || menuIsFocused)
         // Whether choosing the row would do anything.
-        let canUse = isCurrent || (!isHidden && !model.isMicOff(device) && (device.isConnected || model.canConnect(device)))
+        let canUse = !isHidden && !model.isMicOff(device) && (device.isConnected || model.canConnect(device))
         HStack(spacing: 8) {
             Text(rank.map(String.init) ?? "")
-                .font(.system(size: 11))
-                .monospacedDigit()
-                .foregroundStyle(isCurrent ? AnyShapeStyle(.white.opacity(0.62)) : AnyShapeStyle(.tertiary))
-                .frame(width: 12)
+                .font(.system(size: 11, weight: .medium).monospacedDigit())
+                .foregroundStyle(.primary.opacity(0.66))
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .frame(width: 14)
 
             GlyphView(key: model.glyph(for: device))
-                .foregroundStyle(isCurrent ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-                .frame(width: 26, height: 26)
-                .background(Circle().fill(isCurrent ? AnyShapeStyle(.white.opacity(0.24)) : AnyShapeStyle(.primary.opacity(0.075))))
-                .opacity(dim)
+                .panelBadge(tint)
+                .opacity(isDimmed ? 0.65 : 1)
 
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 1) {
                 Text(device.name)
                     .font(.system(size: 13, weight: isCurrent ? .semibold : .medium))
-                    .lineLimit(1)
+                    .foregroundStyle(.primary.opacity(isDimmed ? 0.67 : 1))
+                    .truncationMode(.middle)
                 detail
                     .font(.system(size: 11))
-                    .foregroundStyle(isCurrent ? AnyShapeStyle(.white.opacity(0.8)) : AnyShapeStyle(.secondary))
-                    .lineLimit(1)
+                    .foregroundStyle(.primary.opacity(0.7))
             }
-            .foregroundStyle(isCurrent ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-            .opacity(dim)
+            .lineLimit(1)
 
-            Spacer(minLength: 2)
+            Spacer(minLength: 0)
             trailing(isHidden: isHidden)
-            // Room for ⋯ only while it shows, so a long name gets the full row at rest.
-            if showsActions { Color.clear.frame(width: 14, height: 1) }
-        }
-        // The right edge lines up with the headings, rules and switches.
-        .padding(.leading, 8)
-        .padding(.trailing, 10)
-        .frame(height: Self.height)
-        .overlay(alignment: .trailing) {
-            if !isHidden { actions(isCurrent: isCurrent, isShown: showsActions).padding(.trailing, 8) }
-        }
-        .background {
-            let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
-            ZStack {
-                // A lifted row is solid, so the rows it passes do not show through it.
-                if isLifted, !isCurrent { shape.fill(Color(nsColor: .windowBackgroundColor)) }
-                shape.fill(isCurrent ? AnyShapeStyle(Color.role(device.role)) : AnyShapeStyle(.primary.opacity(isHovering || isLifted || isFocused ? 0.055 : 0)))
+            // Use the checkmark's space for the menu while hovering. Long names
+            // on unselected rows can still use the whole width at rest.
+            if !isHidden, showsActions || isCurrent {
+                SelectionMark(tint: .role(device.role))
+                    .opacity(showsActions ? 0 : 1)
             }
-            .compositingGroup()
-            .shadow(color: .black.opacity(isLifted ? 0.22 : 0), radius: 6, y: 2)
         }
-        .contentShape(Rectangle())
+        .padding(.leading, 6)
+        .padding(.trailing, PanelMetrics.inset)
+        .frame(height: PanelMetrics.rowHeight)
+        .overlay(alignment: .trailing) {
+            if !isHidden { actions(isShown: showsActions).padding(.trailing, 8) }
+        }
+        .panelRow(selection: tint, hovered: isHovering || isLifted, focused: isFocused)
+        // The row being dragged needs a solid back so other names can't show through.
+        .background {
+            if isLifted {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color(nsColor: .windowBackgroundColor))
+                    .shadow(color: .black.opacity(0.19), radius: 6, y: 2)
+            }
+        }
         .onHover { isHovering = $0 }
         .onTapGesture {
             // A click focuses the row; let go, so its fill does not outstay the pointer.
             isFocused = false
-            if !isHidden { model.select(device) }
+            if canUse { model.select(device) }
         }
         // One tooltip for the whole row: the reason it cannot be used, what a
         // click does, or the name in full when it is cut short.
@@ -477,8 +389,6 @@ private struct DeviceRow: View {
         .contextMenu { DeviceMenu(model: model, device: device) }
         .focusable(!isHidden)
         .focused($isFocused)
-        // No system focus ring: a click focuses the row, and the ring then
-        // reads as a stray border. A focused row takes the hover fill instead.
         .focusEffectDisabled()
         .onKeyPress(keys: [.return, .space]) { _ in
             guard canUse else { return .ignored }
@@ -493,6 +403,13 @@ private struct DeviceRow: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(spokenLabel(isCurrent: isCurrent, isHidden: isHidden))
+        .accessibilityAction {
+            if isHidden {
+                model.setHidden(false, device)
+            } else if canUse {
+                model.select(device)
+            }
+        }
         // What the ⋯ menu offers besides Use (which is the row's own action),
         // for VoiceOver's actions rotor.
         .accessibilityActions {
@@ -555,49 +472,45 @@ private struct DeviceRow: View {
                 withAnimation(Motion.glide) { model.setHidden(false, device) }
             }
             .buttonStyle(PillButtonStyle())
+            .accessibilityLabel("Show \(device.name)")
         } else if model.isConnecting(device) {
             ProgressView().controlSize(.small)
         }
     }
 
     /// The ⋯ button, which shows while the pointer is on the row.
-    private func actions(isCurrent: Bool, isShown: Bool) -> some View {
-            Menu {
-                DeviceMenu(model: model, device: device)
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 10, weight: .semibold))
-                    .frame(width: 20, height: 22)
-                    .contentShape(Rectangle())
-            }
-            .menuStyle(.button)
-            .buttonStyle(.plain)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .foregroundStyle(isCurrent ? AnyShapeStyle(.white.opacity(0.85)) : AnyShapeStyle(.secondary))
-            .opacity(isShown ? 1 : 0)
-            .focused($menuIsFocused)
-            .help("Actions for \(device.name)")
-            .accessibilityLabel("Actions for \(device.name)")
+    private func actions(isShown: Bool) -> some View {
+        Menu {
+            DeviceMenu(model: model, device: device)
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 10, weight: .semibold))
+                .frame(width: 20, height: 22)
+                .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .foregroundStyle(.primary.opacity(0.8))
+        .opacity(isShown ? 1 : 0)
+        .focused($menuIsFocused)
+        .help("Actions for \(device.name)")
+        .accessibilityLabel("Actions for \(device.name)")
     }
 
     /// The second line of a wireless microphone's row: a battery mark for the
     /// receiver's seven steps (it gives no percentage), and what it is doing.
-    @ViewBuilder
     private func transmitterDetail(_ status: TransmitterStatus) -> some View {
         let isLow = status.isLinked && status.isLow && !status.isCharging
-        let line = HStack(spacing: 3) {
+        return HStack(spacing: 3) {
             if status.isLinked, let percent = status.estimatedPercent {
                 Image(systemName: status.isCharging ? "battery.100percent.bolt" : Self.batterySymbol(percent))
                     .font(.system(size: 10))
+                    .foregroundStyle(isLow ? AnyShapeStyle(Color.red) : AnyShapeStyle(.primary))
             }
             Text(model.detail(for: device))
-        }
-        if isLow {
-            // Yellow reads on the filled row of the microphone in use; orange elsewhere.
-            line.foregroundStyle(model.isCurrent(device) ? Color.yellow : Color.orange)
-        } else {
-            line
+                .fontWeight(isLow ? .semibold : .regular)
         }
     }
 
@@ -642,17 +555,5 @@ private struct DeviceMenu: View {
             Divider()
             Button("Hide") { withAnimation(Motion.glide) { model.setHidden(true, device) } }
         }
-    }
-}
-
-private struct PillButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 11, weight: .medium))
-            .foregroundStyle(.primary)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 2)
-            .background(Capsule().fill(.background.opacity(configuration.isPressed ? 0.6 : 1)).shadow(color: .black.opacity(0.14), radius: 0.75, y: 0.5))
-            .overlay(Capsule().strokeBorder(.primary.opacity(0.12), lineWidth: 0.5))
     }
 }
