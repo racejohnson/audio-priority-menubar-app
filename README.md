@@ -47,7 +47,7 @@ The first time it opens, the devices you're using go to the top of their lists, 
 
 ## Use it
 
-Audio Priority has no Dock icon; it lives in your menu bar. Click the item to open the panel, and click it again to close it.
+Audio Priority has no Dock icon; it lives in your menu bar. Click the item to open the panel, and click it again to close it. If the icon is hidden, open the running app again from Spotlight or Finder. The panel opens at the top right of the screen.
 
 - **The two bars at the top** show the device in use for output and for input. Drag across one to set the volume or microphone level. Each bar shows the percentage, or **Fixed** if macOS has no level control for that device.
 - **Click a device** to use it. A checkmark shows the current choice. It stays in use until it disconnects or a device ranked above it connects.

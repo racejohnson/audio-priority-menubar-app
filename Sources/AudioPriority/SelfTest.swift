@@ -78,6 +78,18 @@ enum SelfTest {
             }
             capture(view, to: folder.appendingPathComponent("selftest-2-after.png"))
 
+            panel.close()
+            panel.show(below: nil)
+            try? await Task.sleep(for: .milliseconds(220))
+            let corner = NSScreen.main?.visibleFrame
+            let atCorner = corner.map { abs(window.frame.maxX - ($0.maxX - 8)) <= 1 && abs(window.frame.maxY - ($0.maxY - 6)) <= 1 }
+            check("hidden item fallback", panel.isVisible && atCorner == true, "\(window.frame)")
+            panel.close()
+            _ = NSApp.delegate?.applicationShouldHandleReopen?(NSApp, hasVisibleWindows: false)
+            try? await Task.sleep(for: .milliseconds(220))
+            check("reopen shows the panel", panel.isVisible, "\(window.frame)")
+            panel.close()
+
             print("selftest: \(failures == 0 ? "all checks passed" : "\(failures) check(s) FAILED")")
             NSApp.terminate(nil)
         }

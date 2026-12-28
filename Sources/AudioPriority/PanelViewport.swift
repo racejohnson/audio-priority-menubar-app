@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 /// Keep the hosting view at its natural height. Only the glass and its
 /// viewport stop at the Dock, so the last controls are always reachable.
@@ -34,5 +35,46 @@ final class PanelViewport: NSScrollView {
         ).width
         let x = min(max((anchor.midX - width / 2).rounded(), visible.minX + margin), visible.maxX - margin - width)
         return NSRect(x: x, y: top - height, width: width, height: height)
+    }
+}
+
+/// Reopening from Spotlight must work even when macOS has no room for the item.
+@MainActor
+struct PanelAnchor {
+    let rect: NSRect
+    let screen: NSScreen
+
+    static func menuBar(_ button: NSStatusBarButton?) -> Self? {
+        guard let button, let window = button.window, let screen = window.screen,
+              inMenuBar(window.frame, on: screen.frame, above: screen.visibleFrame),
+              !button.bounds.isEmpty else { return nil }
+        return Self(rect: window.convertToScreen(button.convert(button.bounds, to: nil)), screen: screen)
+    }
+
+    static func topRight() -> Self? {
+        guard let screen = NSScreen.main ?? NSScreen.screens.first else { return nil }
+        let visible = screen.visibleFrame
+        return Self(rect: NSRect(x: visible.maxX, y: visible.maxY, width: 0, height: 0), screen: screen)
+    }
+
+    static func inMenuBar(_ item: NSRect, on screen: NSRect, above visible: NSRect) -> Bool {
+        !item.isEmpty && item.intersects(screen) && item.maxY >= visible.maxY
+    }
+}
+
+/// A scroll document has an explicit frame. Measure the panel before that
+/// frame can stretch or compress it, including while setup rows disappear.
+struct MeasuredPanel<Content: View>: View {
+    var content: Content
+    var onResize: (@MainActor () -> Void)?
+
+    var body: some View {
+        content
+            .fixedSize()
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { _ in
+                // Let SwiftUI finish layout before resizing its window.
+                guard let onResize else { return }
+                Task { @MainActor in onResize() }
+            }
     }
 }

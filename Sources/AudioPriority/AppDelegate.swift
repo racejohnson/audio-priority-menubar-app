@@ -57,6 +57,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        statusItem?.showPanel()
+        return false
+    }
+
     /// `kill` sends SIGTERM; route it through the normal quit.
     private func terminateOnSIGTERM() {
         signal(SIGTERM, SIG_IGN)

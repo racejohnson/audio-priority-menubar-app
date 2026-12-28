@@ -33,6 +33,7 @@ final class StatusItemController: NSObject {
         // On mouse down, like the system's own menu-bar items, so the toggle
         // and the panel's outside-click monitor see the same moment.
         button.sendAction(on: [.leftMouseDown, .rightMouseDown])
+        button.setAccessibilityHelp("Show the panel to choose and rank audio devices.")
         panel.onVisibilityChange = { [weak button] isVisible in
             button?.highlight(isVisible)
         }
@@ -56,6 +57,10 @@ final class StatusItemController: NSObject {
 
     /// The capsule's button, for the self-test to open the panel under.
     var button: NSStatusBarButton? { item.button }
+
+    func showPanel() {
+        panel.show(below: item.button)
+    }
 
     @objc private func clicked(_ sender: NSStatusBarButton) {
         panel.toggle(below: sender)

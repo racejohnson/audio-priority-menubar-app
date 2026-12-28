@@ -8,6 +8,19 @@ struct PanelViewportTests {
     private let visible = NSRect(x: -1280, y: 40, width: 1280, height: 640)
     private let anchor = NSRect(x: -412, y: 680, width: 24, height: 24)
 
+    @Test func reopensAtTheCornerWhenTheItemHasNoPlace() {
+        let screen = NSRect(x: -1280, y: 0, width: 1280, height: 704)
+        #expect(PanelAnchor.inMenuBar(anchor, on: screen, above: visible))
+        #expect(!PanelAnchor.inMenuBar(.zero, on: screen, above: visible))
+        #expect(!PanelAnchor.inMenuBar(anchor.offsetBy(dx: 1280, dy: 0), on: screen, above: visible))
+        #expect(!PanelAnchor.inMenuBar(anchor.offsetBy(dx: 0, dy: -100), on: screen, above: visible))
+        #expect(PanelAnchor.menuBar(nil) == nil)
+        let corner = NSRect(x: visible.maxX, y: visible.maxY, width: 0, height: 0)
+        let panel = PanelViewport().fit(NSSize(width: 312, height: 320), below: corner, in: visible)
+        #expect(panel.maxX == visible.maxX - 8)
+        #expect(panel.maxY == visible.maxY - 6)
+    }
+
     @Test func centresBelowItemOnAnotherDisplay() {
         let viewport = PanelViewport()
         let size = NSSize(width: 312, height: 320)
@@ -24,6 +37,34 @@ struct PanelViewportTests {
             let panel = viewport.fit(size, below: item, in: visible)
             #expect(visible.insetBy(dx: 8, dy: 0).contains(panel))
             #expect(panel.maxY == visible.maxY - 6)
+        }
+    }
+
+    @Test func refitsWhenContentChangesInsideAnExplicitDocumentFrame() async {
+        let viewport = PanelViewport()
+        let document = NSHostingView(rootView: MeasuredPanel(content: Color.clear.frame(width: 312, height: 335)))
+        document.sizingOptions = [.intrinsicContentSize]
+        viewport.documentView = document
+        let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = viewport
+        let anchor = anchor, visible = visible
+        document.rootView.onResize = { [weak document, weak window, weak viewport] in
+            guard let document, let window, let viewport else { return }
+            window.setFrame(viewport.fit(document.fittingSize, below: anchor, in: visible), display: false)
+        }
+        window.setFrame(viewport.fit(document.fittingSize, below: anchor, in: visible), display: false)
+        let top = window.frame.maxY
+        for height: CGFloat in [210, 980, 725, 335] {
+            document.rootView.content = Color.clear.frame(width: 312, height: height)
+            // Drive an offscreen layout pass without ordering a window onto the desktop.
+            for _ in 0..<10 where document.frame.height != height {
+                document.layoutSubtreeIfNeeded()
+                await Task.yield()
+            }
+            #expect(document.frame.height == height)
+            #expect(window.frame.maxY == top)
+            #expect(window.frame.height == min(height, top - visible.minY - 8))
+            #expect(viewport.hasVerticalScroller == (height > window.frame.height))
         }
     }
 
