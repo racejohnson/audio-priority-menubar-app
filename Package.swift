@@ -12,7 +12,7 @@ let package = Package(
     targets: [
         .target(name: "AudioPriorityCore"),
         .executableTarget(name: "AudioPriority", dependencies: ["AudioPriorityCore"]),
-        .testTarget(name: "AudioPriorityTests", dependencies: ["AudioPriorityCore"]),
+        .testTarget(name: "AudioPriorityTests", dependencies: ["AudioPriority", "AudioPriorityCore"]),
     ],
     swiftLanguageModes: [.v6]
 )
