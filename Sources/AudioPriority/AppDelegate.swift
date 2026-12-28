@@ -40,7 +40,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ReadmePictures.write(model: model, to: URL(fileURLWithPath: arguments[flag + 1]))
             return
         }
-        model.start()
+        // Hardware events can change the test slider's value between the click and its read.
+        // Use the same model with known devices, including on Macs with only one output.
+        let testFolder: URL?
+        if let flag = arguments.firstIndex(of: "--selftest") {
+            guard arguments.indices.contains(flag + 1) else { exit(2) }
+            testFolder = URL(fileURLWithPath: arguments[flag + 1])
+            model.show(SelfTest.devices)
+        } else {
+            testFolder = nil
+            model.start()
+        }
         // `--snapshot <folder>` writes pictures of the panel and capsule and quits.
         if let flag = arguments.firstIndex(of: "--snapshot"), arguments.indices.contains(flag + 1) {
             Snapshot.write(model: model, to: URL(fileURLWithPath: arguments[flag + 1]))
@@ -52,8 +62,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.panel = panel
         terminateOnSIGTERM()
         // `--selftest <folder>` drives the real panel with synthetic clicks (dry run only) and quits.
-        if let flag = arguments.firstIndex(of: "--selftest"), arguments.indices.contains(flag + 1), let button = statusItem.button {
-            SelfTest.run(model: model, panel: panel, button: button, folder: URL(fileURLWithPath: arguments[flag + 1]))
+        if let testFolder {
+            guard let button = statusItem.button else { exit(1) }
+            SelfTest.run(model: model, panel: panel, button: button, folder: testFolder)
         }
     }
 

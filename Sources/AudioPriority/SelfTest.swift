@@ -8,26 +8,36 @@ import AudioPriorityCore
 /// re-ranks it, and that the level slider follows the pointer.
 @MainActor
 enum SelfTest {
+    static var devices: AppModel.Demo {
+        let outputs = [
+            AudioDevice(id: DeviceID(.output, "headphones"), name: "Headphones", transport: .usb, category: .headphones),
+            AudioDevice(id: DeviceID(.output, "speakers"), name: "MacBook Pro Speakers", transport: .builtIn, category: .speakers),
+        ]
+        let inputs = (1...3).map { index in
+            AudioDevice(id: DeviceID(.input, "mic-\(index)"), name: "Microphone \(index)", transport: .usb, category: .microphones)
+        }
+        return AppModel.Demo(
+            connected: outputs + inputs, current: [.output: "headphones", .input: "mic-1"],
+            volume: [.output: 0.55, .input: 0.8], bluetooth: [:]
+        )
+    }
+
     static func run(model: AppModel, panel: PanelController, button: NSStatusBarButton, folder: URL) {
         guard model.isDryRun else {
             print("selftest: refused. Run it with AUDIO_PRIORITY_DRY_RUN=1 so it cannot change your audio devices.")
             NSApp.terminate(nil)
             return
         }
+        panel.dismissesForOutsideActivity = false
         Task {
-            await model.loadBluetooth()
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            // The panel closes when another app becomes active, which also happens
-            // just after launch, so let that settle and reopen it if it was closed.
-            try? await Task.sleep(for: .milliseconds(1500))
-            for _ in 0..<3 where !panel.isVisible {
-                panel.show(below: button)
-                try? await Task.sleep(for: .milliseconds(700))
-            }
-            guard let window = NSApp.windows.first(where: { $0.isVisible && $0 is NSPanel }), let view = window.contentView else {
-                print("selftest: FAIL. The panel did not stay open (a click in another app closes it). Run it again and keep your hands off.")
-                NSApp.terminate(nil)
-                return
+            try? await Task.sleep(for: .milliseconds(900))
+            panel.show(below: button)
+            try? await Task.sleep(for: .milliseconds(450))
+            guard let window = NSApp.windows.first(where: { $0.isVisible && $0 is NSPanel }),
+                  let view = window.contentView else {
+                print("selftest: FAIL. No visible panel.")
+                exit(1)
             }
             var failures = 0
             func check(_ name: String, _ passed: Bool, _ detail: String) {
@@ -46,36 +56,40 @@ enum SelfTest {
             func rowY(_ index: Int, top: CGFloat) -> CGFloat { top + CGFloat(index) * step + PanelMetrics.rowHeight / 2 }
             let inputTop = outputTop + CGFloat(outputs.count) * step - PanelMetrics.rowGap + 15 + header
 
-            // 1. The slider follows the pointer.
-            if model.volume[.output] != nil {
-                await click(window, x: sliderLeft + sliderWidth * 0.25, y: sliderY)
-                let low = model.volume[.output] ?? -1
-                await click(window, x: sliderLeft + sliderWidth * 0.75, y: sliderY)
-                let high = model.volume[.output] ?? -1
-                check("slider", abs(low - 0.25) < 0.01 && abs(high - 0.75) < 0.01, "a click at 25% gave \(low), at 75% gave \(high)")
-            } else {
-                print("selftest: skip · slider · the output in use has no volume control")
+            for (index, role) in [Role.output, .input].enumerated() {
+                let y = sliderY + CGFloat(index) * (PanelMetrics.trackHeight + 8)
+                await click(window, x: sliderLeft + sliderWidth * 0.25, y: y)
+                let low = model.volume[role] ?? -1
+                await click(window, x: sliderLeft + sliderWidth * 0.75, y: y)
+                let high = model.volume[role] ?? -1
+                check("\(role) slider", abs(low - 0.25) < 0.01 && abs(high - 0.75) < 0.01, "25% gave \(low), 75% gave \(high)")
             }
 
-            // 2. A click on a row asks for that device.
-            if let other = outputs.enumerated().first(where: { !model.isCurrent($0.element) && $0.element.isConnected }) {
-                let before = Log.count
-                await click(window, x: 150, y: rowY(other.offset, top: outputTop))
-                let line = Log.lines.dropFirst(before).first { $0.contains("would switch output to \(other.element.name)") }
-                check("click a row", line != nil, line ?? "no switch to \(other.element.name) was asked for; log: \(Log.lines.dropFirst(before))")
-            } else {
-                print("selftest: skip · click a row · there is no second connected output")
+            guard outputs.count == 2, inputs.count == 3, let last = inputs.last else {
+                print("selftest: FAIL. Expected two outputs and three inputs.")
+                exit(1)
             }
+            let before = Log.count
+            await click(window, x: 150, y: rowY(1, top: outputTop))
+            let line = Log.lines.dropFirst(before).first { $0.contains("would switch output to \(outputs[1].name)") }
+            check("click a row", line != nil, line ?? "no switch to \(outputs[1].name) requested")
 
-            // 3. Dragging the last input row to the top re-ranks it.
-            if inputs.count >= 2, let last = inputs.last {
-                await drag(window, x: 150, fromY: rowY(inputs.count - 1, top: inputTop), toY: rowY(0, top: inputTop) - 6)
-                try? await Task.sleep(for: .milliseconds(400))
-                let now = model.visibleDevices(.microphones)
-                check("drag a row", now.first == last, "order is now \(now.map(\.name))")
-            } else {
-                print("selftest: skip · drag a row · fewer than two inputs")
-            }
+            let firstY = rowY(0, top: inputTop), lastY = rowY(inputs.count - 1, top: inputTop)
+            await drag(window, x: 150, fromY: lastY, toY: firstY - 6)
+            try? await Task.sleep(for: .milliseconds(400))
+            let now = model.visibleDevices(.microphones)
+            check("drag a row up", now.first == last, "order is now \(now.map(\.name))")
+            await drag(window, x: 150, fromY: firstY, toY: lastY)
+            try? await Task.sleep(for: .milliseconds(400))
+            check("drag a row down", model.visibleDevices(.microphones) == inputs, "back in original order")
+
+            let height = window.frame.height, top = window.frame.maxY
+            model.setHidden(true, last)
+            try? await Task.sleep(for: .milliseconds(300))
+            check("shrink in place", window.frame.height == height - step && window.frame.maxY == top, "\(window.frame)")
+            model.setHidden(false, last)
+            try? await Task.sleep(for: .milliseconds(300))
+            check("grow in place", window.frame.height == height && window.frame.maxY == top, "\(window.frame)")
             capture(view, to: folder.appendingPathComponent("selftest-2-after.png"))
 
             panel.close()
@@ -85,13 +99,14 @@ enum SelfTest {
             let atCorner = corner.map { abs(window.frame.maxX - ($0.maxX - 8)) <= 1 && abs(window.frame.maxY - ($0.maxY - 6)) <= 1 }
             check("hidden item fallback", panel.isVisible && atCorner == true, "\(window.frame)")
             panel.close()
+            panel.dismissesForOutsideActivity = true
             _ = NSApp.delegate?.applicationShouldHandleReopen?(NSApp, hasVisibleWindows: false)
-            try? await Task.sleep(for: .milliseconds(220))
             check("reopen shows the panel", panel.isVisible, "\(window.frame)")
-            panel.close()
+            NotificationCenter.default.post(name: NSApplication.didResignActiveNotification, object: NSApp)
+            check("outside activity dismisses", !panel.isVisible, "panel visible: \(panel.isVisible)")
 
             print("selftest: \(failures == 0 ? "all checks passed" : "\(failures) check(s) FAILED")")
-            NSApp.terminate(nil)
+            exit(failures == 0 ? 0 : 1)
         }
     }
 

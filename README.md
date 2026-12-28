@@ -106,7 +106,7 @@ make run        # build a copy in .build and open it
 make test       # run the tests
 make dry-run    # run against your real devices without switching, saving or connecting anything
 make snapshot   # write pictures of the panel and menu-bar item to .build/snapshots
-make selftest   # open the real panel and drive it with synthetic clicks, as a dry run
+make selftest   # drive the real panel with synthetic clicks and five simulated devices
 make readme     # redraw this page's pictures from made-up devices (needs rsvg-convert)
 make icon       # rebuild the app icon from Icon/ (needs rsvg-convert: brew install librsvg)
 ```

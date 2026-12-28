@@ -53,7 +53,7 @@ snapshot: app
 	AUDIO_PRIORITY_DRY_RUN=1 "$(APP)/Contents/MacOS/AudioPriority" --snapshot .build/snapshots
 
 # Opens the real panel and drives it with synthetic clicks (a row, a drag, the
-# slider), as a dry run, then reports. Keep your hands off for five seconds.
+# sliders) using five simulated devices. It never changes the real audio setup.
 selftest: app
 	AUDIO_PRIORITY_DRY_RUN=1 "$(APP)/Contents/MacOS/AudioPriority" --selftest .build/snapshots
 

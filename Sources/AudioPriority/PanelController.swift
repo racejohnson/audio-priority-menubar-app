@@ -6,6 +6,8 @@ import SwiftUI
 @MainActor
 final class PanelController {
     var onVisibilityChange: ((Bool) -> Void)?
+    /// Synthetic clicks should not depend on what other apps do during the test.
+    var dismissesForOutsideActivity = true
 
     private let model: AppModel
     private let panel = FloatingPanel()
@@ -77,7 +79,7 @@ final class PanelController {
             }
         }
         refreshShadow()
-        startMonitoring()
+        if dismissesForOutsideActivity { startMonitoring() }
         onVisibilityChange?(true)
     }
 
