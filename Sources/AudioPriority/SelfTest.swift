@@ -127,8 +127,10 @@ enum SelfTest {
     }
 
     private static func click(_ window: NSWindow, x: CGFloat, y: CGFloat) async {
-        await post(.leftMouseDown, window, x: x, y: y)
-        await post(.leftMouseUp, window, x: x, y: y)
+        // Queue the whole click together so a real pointer move cannot turn it into a drag.
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            if let event = event(type, window, x: x, y: y) { NSApp.postEvent(event, atStart: false) }
+        }
         try? await Task.sleep(for: .milliseconds(250))
     }
 

@@ -150,6 +150,7 @@ private struct LevelSlider: View {
             .clipShape(Capsule())
             .overlay(Capsule(style: .circular).strokeBorder(.primary.opacity(0.1), lineWidth: 0.5))
             .contentShape(Capsule())
+            .allowsWindowActivationEvents(true)
             .gesture(DragGesture(minimumDistance: 0).onChanged { value in
                 guard level != nil, geometry.size.width > 0 else { return }
                 model.setVolume(Float(min(max(value.location.x / geometry.size.width, 0), 1)), role)

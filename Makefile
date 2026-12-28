@@ -4,6 +4,12 @@ BUNDLE_ID := com.racejohnson.audio-priority
 APP := .build/$(NAME).app
 INSTALLED := /Applications/$(NAME).app
 
+# Keep the minimum macOS version and the SDK that draws the controls distinct.
+# SwiftPM otherwise stamps the deployment target as the SDK on this toolchain.
+MIN_MACOS = $(shell /usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' AppResources/Info.plist)
+SDK_VERSION = $(shell /usr/bin/xcrun --sdk macosx --show-sdk-version)
+RELEASE_FLAGS = -c release -Xlinker -platform_version -Xlinker macos -Xlinker "$(MIN_MACOS)" -Xlinker "$(SDK_VERSION)"
+
 .PHONY: all test app install run dry-run snapshot selftest readme icon clean
 
 all: test app
@@ -12,10 +18,10 @@ test:
 	$(SWIFT) test
 
 app:
-	$(SWIFT) build -c release --product AudioPriority
+	$(SWIFT) build $(RELEASE_FLAGS) --product AudioPriority
 	/bin/rm -rf "$(APP)"
 	/bin/mkdir -p "$(APP)/Contents/MacOS" "$(APP)/Contents/Resources"
-	/bin/cp "$$($(SWIFT) build -c release --show-bin-path)/AudioPriority" "$(APP)/Contents/MacOS/AudioPriority"
+	/bin/cp "$$($(SWIFT) build $(RELEASE_FLAGS) --show-bin-path)/AudioPriority" "$(APP)/Contents/MacOS/AudioPriority"
 	/bin/cp AppResources/Info.plist "$(APP)/Contents/Info.plist"
 	if [ -f AppResources/AppIcon.icns ]; then \
 		/bin/cp AppResources/AppIcon.icns "$(APP)/Contents/Resources/AppIcon.icns"; \
