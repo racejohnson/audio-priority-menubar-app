@@ -46,24 +46,31 @@ enum SelfTest {
             }
             capture(view, to: folder.appendingPathComponent("selftest-1-open.png"))
 
-            let sliderLeft = PanelMetrics.inset, sliderWidth = PanelMetrics.width - sliderLeft * 2
-            let sliderY = sliderLeft + PanelMetrics.trackHeight / 2
+            let sliderLeft = PanelMetrics.inset + PanelMetrics.trackInset
+            let sliderWidth = PanelMetrics.width - 2 * sliderLeft
+            let sliderY = PanelMetrics.inset + PanelMetrics.trackHeight / 2
             let outputs = model.visibleDevices(.headphones) + model.visibleDevices(.speakers)
             let inputs = model.visibleDevices(.microphones)
             let step = PanelMetrics.rowHeight + PanelMetrics.rowGap
             let header = PanelMetrics.headerHeight + PanelMetrics.rowGap
-            let outputTop = sliderLeft + 2 * PanelMetrics.trackHeight + 8 + 6 + header
+            let outputTop = PanelMetrics.inset + 2 * PanelMetrics.trackHeight + 6 + header
             func rowY(_ index: Int, top: CGFloat) -> CGFloat { top + CGFloat(index) * step + PanelMetrics.rowHeight / 2 }
             let inputTop = outputTop + CGFloat(outputs.count) * step - PanelMetrics.rowGap + 15 + header
 
             for (index, role) in [Role.output, .input].enumerated() {
-                let y = sliderY + CGFloat(index) * (PanelMetrics.trackHeight + 8)
+                let y = sliderY + CGFloat(index) * PanelMetrics.trackHeight
                 await click(window, x: sliderLeft + sliderWidth * 0.25, y: y)
                 let low = model.volume[role] ?? -1
                 await click(window, x: sliderLeft + sliderWidth * 0.75, y: y)
                 let high = model.volume[role] ?? -1
+                await click(window, x: PanelMetrics.width - sliderLeft, y: y - 10)
+                check("click a percentage", model.volume[role] == high, "level stayed at \(high)")
                 check("\(role) slider", abs(low - 0.25) < 0.01 && abs(high - 0.75) < 0.01, "25% gave \(low), 75% gave \(high)")
             }
+
+            await drag(window, x: 120, fromY: sliderY - 10, toY: sliderY - 10, dx: 20)
+            let fine = model.volume[.output] ?? -1
+            check("fine adjustment", abs(fine - 0.80) < 0.001, "20 pt from 75% gave \(fine)")
 
             guard outputs.count == 2, inputs.count == 3, let last = inputs.last else {
                 print("selftest: FAIL. Expected two outputs and three inputs.")
@@ -149,13 +156,14 @@ enum SelfTest {
         try? await Task.sleep(for: .milliseconds(250))
     }
 
-    private static func drag(_ window: NSWindow, x: CGFloat, fromY: CGFloat, toY: CGFloat) async {
+    private static func drag(_ window: NSWindow, x: CGFloat, fromY: CGFloat, toY: CGFloat, dx: CGFloat = 0) async {
         await post(.leftMouseDown, window, x: x, y: fromY)
         let steps = 12
         for step in 1...steps {
-            await post(.leftMouseDragged, window, x: x, y: fromY + (toY - fromY) * CGFloat(step) / CGFloat(steps))
+            let t = CGFloat(step) / CGFloat(steps)
+            await post(.leftMouseDragged, window, x: x + dx * t, y: fromY + (toY - fromY) * t)
         }
-        await post(.leftMouseUp, window, x: x, y: toY)
+        await post(.leftMouseUp, window, x: x + dx, y: toY)
     }
 
     private static func capture(_ view: NSView, to url: URL) {

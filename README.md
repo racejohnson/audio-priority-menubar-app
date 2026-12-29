@@ -49,7 +49,7 @@ The first time it opens, the devices you're using go to the top of their lists, 
 
 Audio Priority has no Dock icon; it lives in your menu bar. Click the item to open the panel, and click it again to close it. If the icon is hidden, open the running app again from Spotlight or Finder. The panel opens at the top right of the screen.
 
-- **The two bars at the top** show the device in use for output and for input. Drag across one to set the volume or microphone level. Each bar shows the percentage, or **Fixed** if macOS has no level control for that device.
+- **The two bars at the top** show the device in use for output and for input. Drag a track to set the volume or microphone level. Each bar shows the percentage, or **Fixed** if macOS has no level control for that device. For finer adjustments, drag the label or hold Option as you start dragging.
 - **Click a device** to use it. A checkmark shows the current choice. It stays in use until it disconnects or a device ranked above it connects.
 - **Drag a device** up or down to change its rank.
 - **Hover a device and click ⋯** (or right-click it) to hide it, move it, connect or disconnect it, or move an output between headphones and speakers.
@@ -118,7 +118,7 @@ Builds are signed ad hoc. **Open at Login** only works for the copy in Applicati
 | Path | What |
 |---|---|
 | `Sources/AudioPriorityCore/` | No CoreAudio here. `SwitchEngine` decides what each role should be on; `PriorityStore` keeps the ranked lists and hidden devices; `DeviceGlyph` maps a device to its symbol; `DJIReceiverFeed` reads the DJI receiver's status |
-| `Sources/AudioPriority/` | The app: `AudioSystem` (CoreAudio), `Bluetooth`, `DJIReceiver` (USB, read-only), `AppModel`, the menu-bar item (`StatusItemController`, `Glyphs`) and the panel (`PanelController`, `PanelViewport`, `PanelView`, `PanelStyle` and `PanelShortcuts`). `Snapshot`, `SelfTest` and `ReadmePictures` are the developer tools behind `make snapshot`, `make selftest` and `make readme` |
+| `Sources/AudioPriority/` | The app: `AudioSystem` (CoreAudio), `Bluetooth`, `DJIReceiver` (USB, read-only), `AppModel`, the menu-bar item (`StatusItemController`, `Glyphs`) and the panel (`PanelController`, `PanelViewport`, `PanelView`, `PanelStyle`, `LevelControl` and `PanelShortcuts`). `Snapshot`, `SelfTest` and `ReadmePictures` are the developer tools behind `make snapshot`, `make selftest` and `make readme` |
 | `Tests/AudioPriorityTests/` | The rules as tests: start here to see what the app promises |
 | `Icon/` | The app icon's drawings and build script |
 | `docs/` | This page's pictures, redrawn by `make readme` |

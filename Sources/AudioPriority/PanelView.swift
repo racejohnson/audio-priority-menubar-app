@@ -13,10 +13,11 @@ struct PanelView: View {
         VStack(alignment: .leading, spacing: 0) {
             if let note = model.takeoverNote { PanelNote(text: note).padding(.bottom, 8) }
 
-            VStack(spacing: 8) {
+            VStack(spacing: 0) {
                 LevelSlider(model: model, role: .output)
                 LevelSlider(model: model, role: .input)
             }
+            .levelGroup()
             .padding(.bottom, 6)
 
             DeviceSection(model: model, role: .output, title: "Output", hint: model.auto ? "Headphones first" : "Manual selection")
@@ -124,7 +125,7 @@ private struct Footer: View {
 
 // MARK: Level slider
 
-/// A Control Center–style slider that also says which device is in use.
+/// The current device and its adjustable or fixed level.
 private struct LevelSlider: View {
     let model: AppModel
     let role: Role
@@ -132,35 +133,24 @@ private struct LevelSlider: View {
     var body: some View {
         let device = model.currentDevice(role)
         let level = model.volume[role]
-        GeometryReader { geometry in
-            let width = geometry.size.width * CGFloat(level ?? 0)
-            ZStack(alignment: .leading) {
-                // A device with no level of its own gets a fainter, empty track.
-                Capsule().fill(.primary.opacity(level == nil ? 0.05 : 0.115))
-                // The label is drawn twice, each copy clipped to its own side of
-                // the edge, so the text stays readable across it and neither
-                // copy shows through the other.
-                label(device, level: level)
-                    .foregroundStyle(.primary)
-                    .mask(alignment: .trailing) { Rectangle().frame(width: max(geometry.size.width - width, 0)) }
-                // White in both appearances, as in Control Center. A plain
-                // colour, because `.primary` goes grey on glass.
-                Rectangle()
-                    .fill(Color.white.opacity(0.92))
-                    .frame(width: width)
-                label(device, level: level)
-                    .foregroundStyle(Color.black)
-                    .mask(alignment: .leading) { Rectangle().frame(width: width) }
+        LevelControl(level: level.map(Double.init), tint: .role(role), change: { model.setVolume(Float($0), role) }) {
+            Image(systemName: Self.symbol(role, level: level))
+                .font(.system(size: 11, weight: .semibold))
+                .symbolRenderingMode(.monochrome)
+                .foregroundStyle(level == nil ? Color.secondary : .role(role))
+                .frame(width: 16)
+            Text(device?.name ?? (role == .output ? "No output" : "No microphone"))
+                .font(.system(size: 12, weight: .medium))
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Spacer(minLength: 3)
+            if device != nil {
+                Text(level.map { "\(Int(($0 * 100).rounded()))%" } ?? "Fixed")
+                    .font(.system(size: 11.5, weight: .semibold).monospacedDigit())
+                    .fixedSize()
+                    .foregroundStyle(.primary.opacity(0.82))
             }
-            .clipShape(Capsule())
-            .overlay(Capsule(style: .circular).strokeBorder(.primary.opacity(0.1), lineWidth: 0.5))
-            .contentShape(Capsule())
-            .gesture(DragGesture(minimumDistance: 0).onChanged { value in
-                guard level != nil, geometry.size.width > 0 else { return }
-                model.setVolume(Float(min(max(value.location.x / geometry.size.width, 0), 1)), role)
-            })
         }
-        .frame(height: PanelMetrics.trackHeight)
         // Focus comes from the keyboard only (Tab, with keyboard navigation
         // on), so a click leaves no focus ring behind.
         .focusable(level != nil, interactions: .activate)
@@ -182,35 +172,16 @@ private struct LevelSlider: View {
             .accessibilityHint(level == nil && device != nil ? "\(device?.name ?? "") has no \(role == .output ? "volume" : "input level") control of its own" : "")
         }
         // The name in full, since a long one is cut short in the slider.
-        .help(device.map { level == nil ? "\($0.name) has no \(role == .output ? "volume" : "input level") control of its own" : $0.name } ?? "")
+        .help(device.map { level == nil ? "\($0.name) has no \(role == .output ? "volume" : "input level") control of its own" : "\($0.name)\nOption-drag to fine-tune" } ?? "")
     }
 
-    private func label(_ device: AudioDevice?, level: Float?) -> some View {
-        HStack(spacing: 8) {
-            GlyphView(
-                key: device.map(model.glyph(for:)) ?? .symbol(role == .output ? "speaker.slash.fill" : "mic.slash.fill"),
-                pointSize: 12, weight: .medium
-            )
-            .frame(width: PanelMetrics.badge)
-            Text(device?.name ?? (role == .output ? "No output" : "No microphone"))
-                .font(.system(size: 12, weight: .medium))
-                .lineLimit(1)
-                .truncationMode(.middle)
-            Spacer(minLength: 2)
-            if device != nil {
-                HStack(spacing: 5) {
-                    Image(systemName: role == .output ? "speaker.wave.2.fill" : "mic.fill")
-                        .font(.system(size: 10, weight: .semibold))
-                    Text(level.map { "\(Int(($0 * 100).rounded()))%" } ?? "Fixed")
-                        .font(.system(size: 11.5, weight: .semibold).monospacedDigit())
-                }
-                .fixedSize()
-                .opacity(0.8)
-            }
-        }
-        .padding(.leading, 8)
-        .padding(.trailing, PanelMetrics.inset)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    static func symbol(_ role: Role, level: Float?) -> String {
+        if role == .input { return level == 0 ? "mic.slash.fill" : "mic.fill" }
+        guard let level else { return "speaker.fill" }
+        if level == 0 { return "speaker.slash.fill" }
+        if level <= 1 / 3 { return "speaker.wave.1.fill" }
+        if level <= 2 / 3 { return "speaker.wave.2.fill" }
+        return "speaker.wave.3.fill"
     }
 }
 
@@ -467,7 +438,10 @@ private struct DeviceRow: View {
             HStack(spacing: 3) {
                 Image(systemName: Self.batterySymbol(battery.lowest ?? 100))
                     .font(.system(size: 10))
+                    .foregroundStyle((battery.lowest ?? 100) <= 15 ? AnyShapeStyle(Color.red) : AnyShapeStyle(.primary))
                 Text(text)
+                    .monospacedDigit()
+                    .fontWeight((battery.lowest ?? 100) <= 15 ? .semibold : .regular)
             }
         } else {
             Text(model.detail(for: device))
