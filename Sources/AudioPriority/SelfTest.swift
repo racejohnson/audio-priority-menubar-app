@@ -98,6 +98,12 @@ enum SelfTest {
             let corner = NSScreen.main?.visibleFrame
             let atCorner = corner.map { abs(window.frame.maxX - ($0.maxX - 8)) <= 1 && abs(window.frame.maxY - ($0.maxY - 6)) <= 1 }
             check("hidden item fallback", panel.isVisible && atCorner == true, "\(window.frame)")
+            let logStart = Log.count
+            await command("4", code: 21, in: window)
+            let switched = Log.lines.dropFirst(logStart).contains { $0.contains("would switch input to \(inputs[1].name)") }
+            check("Command-4 selects the second microphone", switched, inputs[1].name)
+            await command("w", code: 13, in: window)
+            check("Command-W closes only the panel", !panel.isVisible, "panel visible: \(panel.isVisible)")
             panel.close()
             panel.dismissesForOutsideActivity = true
             _ = NSApp.delegate?.applicationShouldHandleReopen?(NSApp, hasVisibleWindows: false)
@@ -111,6 +117,15 @@ enum SelfTest {
     }
 
     // MARK: Synthetic input
+
+    private static func command(_ key: String, code: UInt16, in window: NSWindow) async {
+        if let event = NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: .command,
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+            characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: code
+        ) { NSApp.postEvent(event, atStart: false) }
+        try? await Task.sleep(for: .milliseconds(100))
+    }
 
     /// `y` is measured down from the top of the panel, as the layout is.
     private static func event(_ type: NSEvent.EventType, _ window: NSWindow, x: CGFloat, y: CGFloat) -> NSEvent? {

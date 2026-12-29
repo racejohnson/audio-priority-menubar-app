@@ -7,6 +7,8 @@ import SwiftUI
 struct PanelView: View {
     let model: AppModel
 
+    var shortcuts = PanelShortcuts()
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let note = model.takeoverNote { PanelNote(text: note).padding(.bottom, 8) }
@@ -41,6 +43,9 @@ struct PanelView: View {
         // The panel takes key focus without activating the app; without this its
         // controls would draw in the inactive (grey) style.
         .environment(\.controlActiveState, .key)
+        .environment(shortcuts)
+        // A nonactivating window must accept the first click on a row or switch.
+        .allowsWindowActivationEvents(true)
     }
 }
 
@@ -150,7 +155,6 @@ private struct LevelSlider: View {
             .clipShape(Capsule())
             .overlay(Capsule(style: .circular).strokeBorder(.primary.opacity(0.1), lineWidth: 0.5))
             .contentShape(Capsule())
-            .allowsWindowActivationEvents(true)
             .gesture(DragGesture(minimumDistance: 0).onChanged { value in
                 guard level != nil, geometry.size.width > 0 else { return }
                 model.setVolume(Float(min(max(value.location.x / geometry.size.width, 0), 1)), role)
@@ -312,6 +316,7 @@ private struct DeviceRow: View {
     /// Nil for a hidden device, which has no rank to show.
     let rank: Int?
     var isLifted = false
+    @Environment(PanelShortcuts.self) private var shortcuts
 
     @State private var isHovering = false
     @FocusState private var isFocused: Bool
@@ -326,7 +331,8 @@ private struct DeviceRow: View {
         // Not for a focused row: the first row is focused whenever the panel opens.
         let showsActions = !isHidden && (isHovering || menuIsFocused)
         // Whether choosing the row would do anything.
-        let canUse = !isHidden && !model.isMicOff(device) && (device.isConnected || model.canConnect(device))
+        let canUse = model.canSelect(device)
+        let shortcut = shortcuts.isShowing && !showsActions ? model.shortcutNumber(for: device) : nil
         HStack(spacing: 8) {
             Text(rank.map(String.init) ?? "")
                 .font(.system(size: 11, weight: .medium).monospacedDigit())
@@ -354,7 +360,9 @@ private struct DeviceRow: View {
             trailing(isHidden: isHidden)
             // Use the checkmark's space for the menu while hovering. Long names
             // on unselected rows can still use the whole width at rest.
-            if !isHidden, showsActions || isCurrent {
+            if let shortcut {
+                PanelKeycap(key: String(shortcut)).frame(width: 16)
+            } else if !isHidden, showsActions || isCurrent {
                 SelectionMark(tint: .role(device.role))
                     .opacity(showsActions ? 0 : 1)
             }

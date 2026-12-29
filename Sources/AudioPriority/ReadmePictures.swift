@@ -38,7 +38,7 @@ enum ReadmePictures {
         )
         var shots: [Shot] = []
         func shoot(dark: Bool) {
-            guard let rep = Snapshot.render(model, dark: dark), let image = rep.cgImage else { return }
+            guard let rep = Snapshot.render(model, dark: dark, shortcuts: dark), let image = rep.cgImage else { return }
             let face = StatusItemController.face(of: model)
             shots.append(Shot(
                 panel: image, size: rep.size,

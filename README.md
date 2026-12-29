@@ -19,7 +19,7 @@ Put in your AirPods and macOS moves your microphone to them too, so the call you
 Audio Priority fixes the order once. It sits in your menu bar with two lists, one for where sound comes out and one for your microphone. Rank your devices, and it switches to the first one that's connected and takes the microphone back whenever macOS or an app moves it.
 
 <p align="center">
-  <img src="docs/panel.png" width="840" alt="The Audio Priority panel open below its menu-bar item, three times: AirPods in use with a DJI microphone held, the AirPods away with the MacBook speakers in use, and Auto Switch turned off with one device hidden, in dark mode">
+  <img src="docs/panel.png" width="840" alt="The Audio Priority panel open below its menu-bar item, three times: AirPods in use with a DJI microphone held, the AirPods away with the MacBook speakers in use, and Auto Switch turned off with one device hidden, in dark mode with shortcuts visible">
 </p>
 
 - **Your order.** Drag devices into the order you want. Headphones always rank above speakers.
@@ -60,7 +60,9 @@ Audio Priority has no Dock icon; it lives in your menu bar. Click the item to op
 
 The item shows <img src="docs/capsule-auto.png" height="20" alt="a soft capsule holding an AirPods symbol and the DJI receiver's symbol"> while Auto Switch is on, and fills in <img src="docs/capsule-manual.png" height="20" alt="a solid capsule with the same two symbols cut out of it"> when it's off.
 
-Tab moves between devices, Return uses one, and Option-Up and Option-Down change its rank. With Keyboard navigation on, Tab also reaches the sliders. Use the arrow keys for a normal step or hold Option to adjust by one percent. Esc closes the panel.
+With the panel open, hold **⌘** or click the keyboard icon to see shortcuts. **⌘1** through **⌘9** choose devices from top to bottom, starting with outputs and continuing into inputs. Hidden devices are skipped.
+
+Tab moves between devices, Return uses one, and Option-Up and Option-Down change its rank. With Keyboard navigation on, Tab also reaches the sliders. Use the arrow keys for a normal step or hold Option to adjust by one percent. Esc or **⌘W** closes the panel.
 
 ## Questions
 
@@ -116,7 +118,7 @@ Builds are signed ad hoc. **Open at Login** only works for the copy in Applicati
 | Path | What |
 |---|---|
 | `Sources/AudioPriorityCore/` | No CoreAudio here. `SwitchEngine` decides what each role should be on; `PriorityStore` keeps the ranked lists and hidden devices; `DeviceGlyph` maps a device to its symbol; `DJIReceiverFeed` reads the DJI receiver's status |
-| `Sources/AudioPriority/` | The app: `AudioSystem` (CoreAudio), `Bluetooth`, `DJIReceiver` (USB, read-only), `AppModel`, the menu-bar item (`StatusItemController`, `Glyphs`) and the panel (`PanelController`, `PanelViewport`, `PanelView` and `PanelStyle`). `Snapshot`, `SelfTest` and `ReadmePictures` are the developer tools behind `make snapshot`, `make selftest` and `make readme` |
+| `Sources/AudioPriority/` | The app: `AudioSystem` (CoreAudio), `Bluetooth`, `DJIReceiver` (USB, read-only), `AppModel`, the menu-bar item (`StatusItemController`, `Glyphs`) and the panel (`PanelController`, `PanelViewport`, `PanelView`, `PanelStyle` and `PanelShortcuts`). `Snapshot`, `SelfTest` and `ReadmePictures` are the developer tools behind `make snapshot`, `make selftest` and `make readme` |
 | `Tests/AudioPriorityTests/` | The rules as tests: start here to see what the app promises |
 | `Icon/` | The app icon's drawings and build script |
 | `docs/` | This page's pictures, redrawn by `make readme` |

@@ -186,6 +186,30 @@ final class AppModel {
 
     // MARK: What the user can do
 
+    func canSelect(_ device: AudioDevice) -> Bool {
+        !isHidden(device) && !isMicOff(device) && !isConnecting(device) && (device.isConnected || canConnect(device))
+    }
+
+    /// Count down the two lists once, keeping unavailable rows in place so
+    /// a connection in progress never moves another device's shortcut.
+    private var shortcutRows: [AudioDevice] {
+        let categories = DeviceCategory.categories(for: .output) + DeviceCategory.categories(for: .input)
+        return categories.flatMap { visibleDevices($0) }
+    }
+
+    func shortcutNumber(for device: AudioDevice) -> Int? {
+        guard canSelect(device) else { return nil }
+        return shortcutRows.prefix(9).firstIndex { $0.id == device.id }.map { $0 + 1 }
+    }
+
+    func chooseShortcut(_ number: Int) -> Bool {
+        guard (1...9).contains(number) else { return false }
+        let rows = shortcutRows
+        guard number <= rows.count, canSelect(rows[number - 1]) else { return false }
+        select(rows[number - 1])
+        return true
+    }
+
     func select(_ device: AudioDevice) {
         // A microphone that is switched off cannot be used until it is on again.
         if isMicOff(device) { return }
