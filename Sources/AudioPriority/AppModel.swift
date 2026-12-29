@@ -197,9 +197,14 @@ final class AppModel {
         return categories.flatMap { visibleDevices($0) }
     }
 
-    func shortcutNumber(for device: AudioDevice) -> Int? {
-        guard canSelect(device) else { return nil }
-        return shortcutRows.prefix(9).firstIndex { $0.id == device.id }.map { $0 + 1 }
+    /// Build the panel's labels together, including VoiceOver's, rather than
+    /// walking both lists again on every hover and every drag of a row.
+    var shortcutNumbers: [DeviceID: Int] {
+        var numbers: [DeviceID: Int] = [:]
+        for (index, device) in shortcutRows.prefix(9).enumerated() where canSelect(device) {
+            numbers[device.id] = index + 1
+        }
+        return numbers
     }
 
     func chooseShortcut(_ number: Int) -> Bool {

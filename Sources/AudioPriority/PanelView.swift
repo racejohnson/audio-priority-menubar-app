@@ -45,6 +45,7 @@ struct PanelView: View {
         // controls would draw in the inactive (grey) style.
         .environment(\.controlActiveState, .key)
         .environment(shortcuts)
+        .environment(\.deviceShortcuts, model.shortcutNumbers)
         // A nonactivating window must accept the first click on a row or switch.
         .allowsWindowActivationEvents(true)
     }
@@ -187,6 +188,10 @@ private struct LevelSlider: View {
 
 // MARK: Device lists
 
+private extension EnvironmentValues {
+    @Entry var deviceShortcuts: [DeviceID: Int] = [:]
+}
+
 private struct DeviceSection: View {
     let model: AppModel
     let role: Role
@@ -287,6 +292,7 @@ private struct DeviceRow: View {
     /// Nil for a hidden device, which has no rank to show.
     let rank: Int?
     var isLifted = false
+    @Environment(\.deviceShortcuts) private var numbers
     @Environment(PanelShortcuts.self) private var shortcuts
 
     @State private var isHovering = false
@@ -300,10 +306,13 @@ private struct DeviceRow: View {
         let tint: Color? = isCurrent ? .role(device.role) : nil
         // ⋯ shows while the pointer is on the row, or the keyboard is on ⋯ itself.
         // Not for a focused row: the first row is focused whenever the panel opens.
-        let showsActions = !isHidden && (isHovering || menuIsFocused)
-        // Whether choosing the row would do anything.
         let canUse = model.canSelect(device)
-        let shortcut = shortcuts.isShowing && !showsActions ? model.shortcutNumber(for: device) : nil
+        let number = numbers[device.id]
+        // Holding Command takes priority over hover. A pinned keyboard guide
+        // still leaves the menu available to the pointer.
+        let peek = shortcuts.commandDown && number != nil
+        let showsActions = !isHidden && ((isHovering && !peek) || menuIsFocused)
+        let shortcut = shortcuts.isShowing && !showsActions ? number : nil
         HStack(spacing: 8) {
             Text(rank.map(String.init) ?? "")
                 .font(.system(size: 11, weight: .medium).monospacedDigit())
@@ -332,7 +341,7 @@ private struct DeviceRow: View {
             // Use the checkmark's space for the menu while hovering. Long names
             // on unselected rows can still use the whole width at rest.
             if let shortcut {
-                PanelKeycap(key: String(shortcut)).frame(width: 16)
+                PanelKeycap(key: String(shortcut), selected: isCurrent).frame(width: 16)
             } else if !isHidden, showsActions || isCurrent {
                 SelectionMark(tint: .role(device.role))
                     .opacity(showsActions ? 0 : 1)
@@ -383,6 +392,7 @@ private struct DeviceRow: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(spokenLabel(isCurrent: isCurrent, isHidden: isHidden))
+        .panelShortcut(number)
         .accessibilityAction {
             if isHidden {
                 model.setHidden(false, device)
@@ -477,6 +487,7 @@ private struct DeviceRow: View {
         .fixedSize()
         .foregroundStyle(.primary.opacity(0.8))
         .opacity(isShown ? 1 : 0)
+        .allowsHitTesting(isShown)
         .focused($menuIsFocused)
         .help("Actions for \(device.name)")
         .accessibilityLabel("Actions for \(device.name)")

@@ -12,17 +12,17 @@ struct PanelTests {
         let other = AudioDevice(id: DeviceID(.input, "other"), name: "Other", transport: .usb, category: .microphones)
         model.show(.init(connected: [speaker, mic, other], current: [.output: "speaker"], volume: [:], bluetooth: [:],
                          transmitters: ["mic": TransmitterStatus(isLinked: false, gauge: 1)]))
-        #expect(model.shortcutNumber(for: speaker) == 1)
-        #expect(model.shortcutNumber(for: mic) == nil)
-        let number = try #require(model.shortcutNumber(for: other))
+        #expect(model.shortcutNumbers[speaker.id] == 1)
+        #expect(model.shortcutNumbers[mic.id] == nil)
+        let number = try #require(model.shortcutNumbers[other.id])
         #expect(number >= 2)
         #expect(model.chooseShortcut(number))
         #expect(!model.chooseShortcut(0))
         #expect(!model.chooseShortcut(4))
         model.setHidden(true, speaker)
         model.showsHidden = true
-        #expect(model.shortcutNumber(for: speaker) == nil)
-        #expect(model.shortcutNumber(for: other) == number - 1)
+        #expect(model.shortcutNumbers[speaker.id] == nil)
+        #expect(model.shortcutNumbers[other.id] == number - 1)
     }
 
     @Test func levelsAndRowsStayWithinThePanel() throws {
@@ -48,8 +48,8 @@ struct PanelTests {
         let size = panelSize()
         #expect(panelSize(showHints: true) == size)
         let rows = model.visibleDevices(.speakers)
-        #expect(model.shortcutNumber(for: rows[8]) == 9)
-        #expect(model.shortcutNumber(for: rows[9]) == nil)
+        #expect(model.shortcutNumbers[rows[8].id] == 9)
+        #expect(model.shortcutNumbers[rows[9].id] == nil)
         #expect(!model.chooseShortcut(10))
         #expect(size.width == PanelMetrics.width)
         #expect(size.height > CGFloat(devices.count) * PanelMetrics.rowHeight)
