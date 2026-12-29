@@ -140,10 +140,8 @@ private struct LevelSlider: View {
                 .symbolRenderingMode(.monochrome)
                 .foregroundStyle(level == nil ? Color.secondary : .role(role))
                 .frame(width: 16)
-            Text(device?.name ?? (role == .output ? "No output" : "No microphone"))
+            DeviceName(name: device?.name ?? (role == .output ? "No output" : "No microphone"))
                 .font(.system(size: 12, weight: .medium))
-                .lineLimit(1)
-                .truncationMode(.middle)
             Spacer(minLength: 3)
             if device != nil {
                 Text(level.map { "\(Int(($0 * 100).rounded()))%" } ?? "Fixed")
@@ -183,6 +181,24 @@ private struct LevelSlider: View {
         if level <= 1 / 3 { return "speaker.wave.1.fill" }
         if level <= 2 / 3 { return "speaker.wave.2.fill" }
         return "speaker.wave.3.fill"
+    }
+}
+
+/// Keep the model number in a long device name when the shortcut or
+/// actions menu appears. Only tighten text that would otherwise truncate.
+private struct DeviceName: View {
+    let name: String
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            Text(name).fixedSize()
+            Text(name)
+                .fontWidth(.init(Font.Width.condensed.value * 0.64))
+                .allowsTightening(true)
+                .minimumScaleFactor(0.93)
+                .truncationMode(.middle)
+        }
+        .lineLimit(1)
     }
 }
 
@@ -326,10 +342,9 @@ private struct DeviceRow: View {
                 .opacity(isDimmed ? 0.65 : 1)
 
             VStack(alignment: .leading, spacing: 1) {
-                Text(device.name)
+                DeviceName(name: device.name)
                     .font(.system(size: 13, weight: isCurrent ? .semibold : .medium))
                     .foregroundStyle(.primary.opacity(isDimmed ? 0.67 : 1))
-                    .truncationMode(.middle)
                 detail
                     .font(.system(size: 11))
                     .foregroundStyle(.primary.opacity(0.7))
