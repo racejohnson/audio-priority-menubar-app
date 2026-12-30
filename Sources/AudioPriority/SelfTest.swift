@@ -46,29 +46,34 @@ enum SelfTest {
             }
             capture(view, to: folder.appendingPathComponent("selftest-1-open.png"))
 
-            let sliderLeft = PanelMetrics.inset + PanelMetrics.trackInset
+            let sliderLeft = PanelMetrics.inset
             let sliderWidth = PanelMetrics.width - 2 * sliderLeft
             let sliderY = PanelMetrics.inset + PanelMetrics.trackHeight / 2
             let outputs = model.visibleDevices(.headphones) + model.visibleDevices(.speakers)
             let inputs = model.visibleDevices(.microphones)
             let step = PanelMetrics.rowHeight + PanelMetrics.rowGap
             let header = PanelMetrics.headerHeight + PanelMetrics.rowGap
-            let outputTop = PanelMetrics.inset + 2 * PanelMetrics.trackHeight + 6 + header
+            let outputTop = PanelMetrics.inset + 2 * PanelMetrics.trackHeight + PanelMetrics.trackGap + 6 + header
             func rowY(_ index: Int, top: CGFloat) -> CGFloat { top + CGFloat(index) * step + PanelMetrics.rowHeight / 2 }
             let inputTop = outputTop + CGFloat(outputs.count) * step - PanelMetrics.rowGap + 15 + header
 
             for (index, role) in [Role.output, .input].enumerated() {
-                let y = sliderY + CGFloat(index) * PanelMetrics.trackHeight
+                let y = sliderY + CGFloat(index) * (PanelMetrics.trackHeight + PanelMetrics.trackGap)
                 await click(window, x: sliderLeft + sliderWidth * 0.25, y: y)
                 let low = model.volume[role] ?? -1
+                // The speaker or mic sits just outside the percentage's fine-drag target.
+                let symbolX = sliderWidth - 52
+                await click(window, x: sliderLeft + symbolX, y: y)
+                let atSymbol = model.volume[role] ?? -1
+                check("\(role) symbol sets the level", abs(atSymbol - Float(symbolX / sliderWidth)) < 0.01, "gave \(atSymbol)")
                 await click(window, x: sliderLeft + sliderWidth * 0.75, y: y)
                 let high = model.volume[role] ?? -1
-                await click(window, x: PanelMetrics.width - sliderLeft, y: y - 10)
+                await click(window, x: PanelMetrics.width - sliderLeft - 23, y: y)
                 check("click a percentage", model.volume[role] == high, "level stayed at \(high)")
                 check("\(role) slider", abs(low - 0.25) < 0.01 && abs(high - 0.75) < 0.01, "25% gave \(low), 75% gave \(high)")
             }
 
-            await drag(window, x: 120, fromY: sliderY - 10, toY: sliderY - 10, dx: 20)
+            await drag(window, x: PanelMetrics.width - sliderLeft - 32, fromY: sliderY, toY: sliderY, dx: 20)
             let fine = model.volume[.output] ?? -1
             check("fine adjustment", abs(fine - 0.80) < 0.001, "20 pt from 75% gave \(fine)")
 

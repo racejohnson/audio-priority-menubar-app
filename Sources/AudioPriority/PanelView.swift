@@ -13,11 +13,10 @@ struct PanelView: View {
         VStack(alignment: .leading, spacing: 0) {
             if let note = model.takeoverNote { PanelNote(text: note).padding(.bottom, 8) }
 
-            VStack(spacing: 0) {
+            VStack(spacing: PanelMetrics.trackGap) {
                 LevelSlider(model: model, role: .output)
                 LevelSlider(model: model, role: .input)
             }
-            .levelGroup()
             .padding(.bottom, 6)
 
             DeviceSection(model: model, role: .output, title: "Output", hint: model.auto ? "Headphones first" : "Manual selection")
@@ -130,24 +129,30 @@ private struct Footer: View {
 private struct LevelSlider: View {
     let model: AppModel
     let role: Role
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let device = model.currentDevice(role)
         let level = model.volume[role]
         LevelControl(level: level.map(Double.init), tint: .role(role), change: { model.setVolume(Float($0), role) }) {
-            Image(systemName: Self.symbol(role, level: level))
-                .font(.system(size: 11, weight: .semibold))
-                .symbolRenderingMode(.monochrome)
-                .foregroundStyle(level == nil ? Color.secondary : .role(role))
-                .frame(width: 16)
+            GlyphView(
+                key: device.map(model.glyph(for:)) ?? .symbol(role == .output ? "speaker.slash.fill" : "mic.slash.fill"),
+                pointSize: 12, weight: .medium
+            )
+            .frame(width: PanelMetrics.badge)
+            .foregroundStyle(level == nil ? Color.secondary : scheme == .dark ? .white : .role(role))
             DeviceName(name: device?.name ?? (role == .output ? "No output" : "No microphone"))
-                .font(.system(size: 12, weight: .medium))
-            Spacer(minLength: 3)
+                .font(.system(size: 12.5, weight: .medium))
+            Spacer(minLength: 0)
+            if device != nil {
+                Image(systemName: Self.symbol(role, level: level))
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .symbolRenderingMode(.monochrome)
+                    .frame(width: 14)
+            }
+        } readout: {
             if device != nil {
                 Text(level.map { "\(Int(($0 * 100).rounded()))%" } ?? "Fixed")
-                    .font(.system(size: 11.5, weight: .semibold).monospacedDigit())
-                    .fixedSize()
-                    .foregroundStyle(.primary.opacity(0.82))
             }
         }
         // Focus comes from the keyboard only (Tab, with keyboard navigation
@@ -171,7 +176,7 @@ private struct LevelSlider: View {
             .accessibilityHint(level == nil && device != nil ? "\(device?.name ?? "") has no \(role == .output ? "volume" : "input level") control of its own" : "")
         }
         // The name in full, since a long one is cut short in the slider.
-        .help(device.map { level == nil ? "\($0.name) has no \(role == .output ? "volume" : "input level") control of its own" : "\($0.name)\nOption-drag to fine-tune" } ?? "")
+        .help(device.map { level == nil ? "\($0.name) has no \(role == .output ? "volume" : "input level") control of its own" : "\($0.name)\nDrag the percentage or Option-drag to fine-tune" } ?? "")
     }
 
     static func symbol(_ role: Role, level: Float?) -> String {
